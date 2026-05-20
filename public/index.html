@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Newsletter Builder MVP</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <h1>Newsletter Builder</h1>
+      <div class="topbar-actions">
+        <button id="editModeBtn">Tryb edycji</button>
+        <button id="previewModeBtn">Tryb podgladu</button>
+        <select id="previewDeviceSelect" aria-label="Tryb urzadzenia podgladu" disabled>
+          <option value="desktop">Desktop 600px</option>
+          <option value="mobile">Mobile 360px</option>
+        </select>
+        <button id="saveBtn">Zapisz</button>
+        <button id="shareBtn">Udostepnij</button>
+        <button id="exportBtn">Eksport ZIP</button>
+      </div>
+    </header>
+
+    <main class="layout" id="layoutRoot">
+      <aside class="panel" id="blockPanel">
+        <h2>Bloki</h2>
+        <button data-block="hero">Hero</button>
+        <button data-block="text">Text</button>
+        <button data-block="image">Image</button>
+        <button data-block="imageText">Obraz lewa / tekst prawa</button>
+        <button data-block="imageTextRight">Obraz prawa / tekst lewa</button>
+        <button data-block="imageTextTop">Obraz gora / tekst dol</button>
+        <button data-block="imageTextBottom">Tekst gora / obraz dol</button>
+        <button data-block="promoCta">Preset: Promo + CTA</button>
+        <button data-block="twoProducts">Preset: 2 produkty</button>
+        <button data-block="bannerTiles">Preset: Baner + 3 kafelki</button>
+        <button data-block="tabs">Preset: Tabs</button>
+        <button data-block="button">Button</button>
+      </aside>
+
+      <section class="canvas-wrapper">
+        <div id="canvas" class="canvas"></div>
+        <div id="previewPane" class="preview-pane hidden">
+          <iframe id="previewFrame" title="Podglad newslettera"></iframe>
+        </div>
+      </section>
+
+      <aside class="panel" id="inspector">
+        <h2>Inspector</h2>
+        <div id="inspectorContent">Wybierz blok</div>
+      </aside>
+    </main>
+
+    <dialog id="shareDialog">
+      <p>Skopiuj link:</p>
+      <input id="shareInput" type="text" readonly />
+      <form method="dialog">
+        <button>Zamknij</button>
+      </form>
+    </dialog>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
+
