@@ -4,8 +4,8 @@
       "id": "uo9YahxImchdsssbIbegK",
       "title": "Newsletter MVP",
       "createdAt": "2026-05-20T09:35:28.566Z",
-      "updatedAt": "2026-05-20T11:32:16.380Z",
-      "revision": 3,
+      "updatedAt": "2026-05-20T14:35:14.985Z",
+      "revision": 9,
       "grid": {
         "columns": 12,
         "rowHeight": 24,
@@ -14,55 +14,141 @@
       },
       "blocks": [
         {
-          "id": "JHCdqCwLkvEGJggrJaxly",
-          "type": "hero",
+          "id": "synub0ov",
+          "type": "bannerTiles",
           "col": 1,
-          "row": 1,
+          "row": 2,
           "colSpan": 12,
-          "rowSpan": 8,
+          "rowSpan": 4,
           "props": {
-            "title": "Naglowek kampanii",
-            "subtitle": "Twoj opis sekcji hero",
-            "backgroundColor": "#f8f1eb",
-            "textColor": "#1f1f1f"
+            "subBlocks": {
+              "banner": {
+                "title": "Nowa kolekcja",
+                "subtitle": "Sprawdz propozycje dla Ciebie",
+                "image": "https://media.istockphoto.com/id/628540774/pl/zdj%C4%99cie/luksusowe-zegarki.jpg?s=2048x2048&w=is&k=20&c=uFtzUUbh943YJNBCC-etMIQcqHGR8ES68l0wyIgDm9k="
+              },
+              "tile1": {
+                "title": "Akcesoria",
+                "href": "https://example.com/akcesoria"
+              },
+              "tile2": {
+                "title": "Ubrania",
+                "href": "https://example.com/ubrania"
+              },
+              "tile3": {
+                "title": "Outlet",
+                "href": "https://example.com/outlet"
+              },
+              "tile4": {
+                "title": "Kafelek 4",
+                "href": "https://example.com"
+              },
+              "tile5": {
+                "title": "Kafelek 5",
+                "href": "https://example.com"
+              }
+            }
           }
         },
         {
-          "id": "a1iDD74QthYZ0iX2hTr7_",
-          "type": "button",
-          "col": 4,
-          "row": 10,
-          "colSpan": 6,
-          "rowSpan": 3,
-          "props": {
-            "label": "Sprawdz oferte",
-            "href": "https://example.com",
-            "backgroundColor": "#111111",
-            "textColor": "#ffffff"
-          }
-        },
-        {
-          "id": "dsp6m7yi",
+          "id": "nvrty2g3",
           "type": "imageText",
           "col": 1,
-          "row": 14,
+          "row": 21,
           "colSpan": 12,
           "rowSpan": 8,
           "props": {
             "subBlocks": {
               "text": {
-                "title": "Sekcja z obrazem",
-                "content": "No i elegancko"
+                "title": "Chemia nie służy zdrowiu",
+                "content": "Dodaj opis po stronie tekstowej."
               },
               "image": {
-                "src": "/uploads/1779272398095-14412727958156.jpg",
-                "alt": "14412727958156.jpg"
+                "src": "https://media.istockphoto.com/id/1387090964/pl/zdj%C4%99cie/lekarz-pracuj%C4%85cy-z-mikrop%C5%82ytk%C4%85-do-analizy-elisa.jpg?s=2048x2048&w=is&k=20&c=gMQz9b_bnbDbH9ijoIi_PyPJNVxXK1Zd7h3BFDsF2rU=",
+                "alt": "",
+                "fit": "cover"
               },
               "settings": {
                 "layout": "left-right",
-                "imageRatio": 50
+                "imageRatio": 45
               }
             }
+          }
+        },
+        {
+          "id": "lv3zlznc",
+          "type": "bannerTiles",
+          "col": 1,
+          "row": 6,
+          "colSpan": 12,
+          "rowSpan": 7,
+          "props": {
+            "subBlocks": {
+              "banner": {
+                "title": "Nowa kolekcja",
+                "subtitle": "Sprawdz propozycje dla Ciebie",
+                "image": "https://media.istockphoto.com/id/1216635259/pl/zdj%C4%99cie/schowek-z-kolekcj%C4%85-m%C4%99skich-zegark%C3%B3w-na-r%C4%99k%C4%99.jpg?s=2048x2048&w=is&k=20&c=8hC9GlyQUb8vSrJP1iCceVv6o_DCpT6ceuMMgabFLfI="
+              },
+              "tile1": {
+                "title": "Akcesoria",
+                "href": "https://example.com/akcesoria"
+              },
+              "tile2": {
+                "title": "Ubrania",
+                "href": "https://example.com/ubrania"
+              },
+              "tile3": {
+                "title": "Outlet",
+                "href": "https://example.com/outlet"
+              },
+              "tile4": {
+                "title": "Kafelek 4",
+                "href": "https://example.com"
+              }
+            }
+          }
+        },
+        {
+          "id": "535kjxni",
+          "type": "button",
+          "col": 1,
+          "row": 6,
+          "colSpan": 12,
+          "rowSpan": 7,
+          "props": {
+            "label": "Kliknij",
+            "href": "www.example.com",
+            "backgroundColor": "#111111",
+            "textColor": "#ffffff",
+            "overlay": {
+              "enabled": true,
+              "targetBlockId": "lv3zlznc",
+              "position": "bottom-right"
+            }
+          }
+        },
+        {
+          "id": "z7umeo9f",
+          "type": "image",
+          "col": 5,
+          "row": 13,
+          "colSpan": 8,
+          "rowSpan": 7,
+          "props": {
+            "src": "https://media.istockphoto.com/id/628540774/pl/zdj%C4%99cie/luksusowe-zegarki.jpg?s=2048x2048&w=is&k=20&c=uFtzUUbh943YJNBCC-etMIQcqHGR8ES68l0wyIgDm9k=",
+            "alt": "",
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "mtwk9xk2",
+          "type": "text",
+          "col": 1,
+          "row": 13,
+          "colSpan": 4,
+          "rowSpan": 6,
+          "props": {
+            "content": "Nowy akapit\nNowy akapit\nNowy akapit\nNowy akapit"
           }
         }
       ],

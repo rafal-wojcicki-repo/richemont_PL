@@ -23,6 +23,14 @@ function getImageTextConfig(props = {}) {
   return { layout, imageRatio };
 }
 
+function getImageFit(value) {
+  return value === "contain" ? "contain" : "cover";
+}
+
+function getImageFrameHeight(rowSpan) {
+  return Math.max(120, Math.min(360, Number(rowSpan || 0) * 24));
+}
+
 function getPresetSubBlocks(blockType, props = {}) {
   const subBlocks = props.subBlocks ?? {};
   if (Object.keys(subBlocks).length > 0) {
@@ -33,7 +41,7 @@ function getPresetSubBlocks(blockType, props = {}) {
     const { layout, imageRatio } = getImageTextConfig(props);
     return {
       text: { title: props.title ?? "", content: props.content ?? "" },
-      image: { src: props.src ?? "", alt: props.alt ?? "" },
+      image: { src: props.src ?? "", alt: props.alt ?? "", fit: getImageFit(props.fit ?? props.imageFit) },
       settings: { layout, imageRatio }
     };
   }
@@ -66,6 +74,91 @@ function getPresetSubBlocks(blockType, props = {}) {
   return {};
 }
 
+function getButtonOverlayConfig(props = {}) {
+  const overlay = props.overlay ?? {};
+  return {
+    enabled: overlay.enabled === true,
+    targetBlockId: overlay.targetBlockId ?? "",
+    position: overlay.position ?? "center"
+  };
+}
+
+function getOverlayHorizontalAlign(position) {
+  if (position.endsWith("left")) {
+    return "left";
+  }
+  if (position.endsWith("right")) {
+    return "right";
+  }
+  return "center";
+}
+
+function getOverlayVerticalSlot(position) {
+  if (position.startsWith("top")) {
+    return "top";
+  }
+  if (position.startsWith("bottom")) {
+    return "bottom";
+  }
+  return "center";
+}
+
+function renderOverlayButton(buttonBlock) {
+  const props = buttonBlock.props ?? {};
+  return `<a href="${escapeHtml(props.href ?? "#")}" style="display:inline-block; padding:12px 20px; color:${escapeHtml(props.textColor ?? "#fff")}; background:${escapeHtml(props.backgroundColor ?? "#111")}; text-decoration:none; font-family:Arial, sans-serif; border-radius:4px;">${escapeHtml(props.label ?? "Kliknij")}</a>`;
+}
+
+function renderOverlayRows(overlayBlocks) {
+  return overlayBlocks
+    .map((overlayBlock) => {
+      const overlay = getButtonOverlayConfig(overlayBlock.props ?? {});
+      const align = getOverlayHorizontalAlign(overlay.position);
+      return `<div style="margin:8px 0; text-align:${align};">${renderOverlayButton(overlayBlock)}</div>`;
+    })
+    .join("");
+}
+
+function getBlockRect(block) {
+  return {
+    left: block.col,
+    right: block.col + block.colSpan,
+    top: block.row,
+    bottom: block.row + block.rowSpan
+  };
+}
+
+function getOverlapArea(first, second) {
+  const horizontal = Math.max(0, Math.min(first.right, second.right) - Math.max(first.left, second.left));
+  const vertical = Math.max(0, Math.min(first.bottom, second.bottom) - Math.max(first.top, second.top));
+  return horizontal * vertical;
+}
+
+function resolveOverlayTargetId(buttonBlock, blocks) {
+  const overlay = getButtonOverlayConfig(buttonBlock.props ?? {});
+  if (overlay.targetBlockId) {
+    return overlay.targetBlockId;
+  }
+
+  const candidates = blocks.filter((item) => item.id !== buttonBlock.id && item.type !== "button");
+  if (candidates.length === 0) {
+    return "";
+  }
+
+  const buttonRect = getBlockRect(buttonBlock);
+  let bestId = "";
+  let bestScore = -1;
+
+  for (const candidate of candidates) {
+    const score = getOverlapArea(buttonRect, getBlockRect(candidate));
+    if (score > bestScore) {
+      bestScore = score;
+      bestId = candidate.id;
+    }
+  }
+
+  return bestScore > 0 ? bestId : candidates[0].id;
+}
+
 function renderBlock(block) {
   const props = block.props ?? {};
 
@@ -84,19 +177,20 @@ function renderBlock(block) {
     case "text":
       return `<p style="margin:0; font-family:Arial, sans-serif; line-height:1.5;">${escapeHtml(props.content ?? "")}</p>`;
     case "image":
-      return `<img src="${escapeHtml(props.src ?? "")}" alt="${escapeHtml(props.alt ?? "")}" width="100%" style="display:block; border:0; width:100%;" />`;
+      return `<div style="height:${getImageFrameHeight(block.rowSpan)}px;"><img src="${escapeHtml(props.src ?? "")}" alt="${escapeHtml(props.alt ?? "")}" width="100%" style="display:block; border:0; width:100%; height:100%; object-fit:${getImageFit(props.fit)};" /></div>`;
     case "imageText": {
       const subBlocks = getPresetSubBlocks("imageText", props);
       const { layout, imageRatio } = getImageTextConfig(props);
+      const frameHeight = getImageFrameHeight(block.rowSpan);
       const imageWidth = imageRatio;
       const textWidth = 100 - imageWidth;
       const imageColumn = `
-        <td style="width:${imageWidth}%; vertical-align:top; padding:8px;">
-          <img src="${escapeHtml(subBlocks.image?.src ?? "")}" alt="${escapeHtml(subBlocks.image?.alt ?? "")}" width="100%" style="display:block; border:0; width:100%;" />
+        <td class="stack-col" style="width:${imageWidth}%; vertical-align:top; padding:8px;">
+          <div style="height:${frameHeight}px;"><img src="${escapeHtml(subBlocks.image?.src ?? "")}" alt="${escapeHtml(subBlocks.image?.alt ?? "")}" width="100%" style="display:block; border:0; width:100%; height:100%; object-fit:${getImageFit(subBlocks.image?.fit)};" /></div>
         </td>
       `;
       const textColumn = `
-        <td style="width:${textWidth}%; vertical-align:top; padding:8px; font-family:Arial, sans-serif; color:#111;">
+        <td class="stack-col" style="width:${textWidth}%; vertical-align:top; padding:8px; font-family:Arial, sans-serif; color:#111;">
           <h2 style="margin:0 0 8px 0; font-size:20px;">${escapeHtml(subBlocks.text?.title ?? "")}</h2>
           <p style="margin:0; font-size:15px; line-height:1.5;">${escapeHtml(subBlocks.text?.content ?? "")}</p>
         </td>
@@ -154,13 +248,13 @@ function renderBlock(block) {
             <td>
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 <tr>
-                  <td style="width:50%; padding:8px; vertical-align:top; font-family:Arial, sans-serif;">
+                  <td class="stack-col" style="width:50%; padding:8px; vertical-align:top; font-family:Arial, sans-serif;">
                     <img src="${escapeHtml(subBlocks.productA?.image ?? "")}" alt="${escapeHtml(subBlocks.productA?.title ?? "Produkt A")}" width="100%" style="display:block; border:0; width:100%; margin-bottom:8px;" />
                     <p style="margin:0 0 4px 0; font-size:16px;">${escapeHtml(subBlocks.productA?.title ?? "Produkt A")}</p>
                     <p style="margin:0 0 8px 0; font-size:14px;">${escapeHtml(subBlocks.productA?.price ?? "")}</p>
                     <a href="${escapeHtml(subBlocks.productA?.href ?? "#")}" style="font-size:14px; color:#111;">Zobacz produkt</a>
                   </td>
-                  <td style="width:50%; padding:8px; vertical-align:top; font-family:Arial, sans-serif;">
+                  <td class="stack-col" style="width:50%; padding:8px; vertical-align:top; font-family:Arial, sans-serif;">
                     <img src="${escapeHtml(subBlocks.productB?.image ?? "")}" alt="${escapeHtml(subBlocks.productB?.title ?? "Produkt B")}" width="100%" style="display:block; border:0; width:100%; margin-bottom:8px;" />
                     <p style="margin:0 0 4px 0; font-size:16px;">${escapeHtml(subBlocks.productB?.title ?? "Produkt B")}</p>
                     <p style="margin:0 0 8px 0; font-size:14px;">${escapeHtml(subBlocks.productB?.price ?? "")}</p>
@@ -176,6 +270,10 @@ function renderBlock(block) {
     case "bannerTiles":
       {
         const subBlocks = getPresetSubBlocks("bannerTiles", props);
+        const tileKeys = Object.keys(subBlocks)
+          .filter((key) => key.startsWith("tile"))
+          .sort();
+        const tileWidth = tileKeys.length > 0 ? (100 / tileKeys.length).toFixed(2) : "100";
       return `
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
           <tr>
@@ -185,10 +283,8 @@ function renderBlock(block) {
               <img src="${escapeHtml(subBlocks.banner?.image ?? "")}" alt="${escapeHtml(subBlocks.banner?.title ?? "Baner")}" width="100%" style="display:block; border:0; width:100%; margin-bottom:10px;" />
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 <tr>
-                  ${Object.keys(subBlocks)
-                    .filter((k) => k.startsWith("tile"))
-                    .sort()
-                    .map((k) => `<td style="flex:1; padding:4px; font-family:Arial, sans-serif;"><a href="${escapeHtml(subBlocks[k]?.href ?? "#")}" style="display:block; padding:10px; background:#f3f3f3; color:#111; text-decoration:none; text-align:center;">${escapeHtml(subBlocks[k]?.title ?? "Kafelek")}</a></td>`)
+                  ${tileKeys
+                    .map((k) => `<td class="stack-col" style="width:${tileWidth}%; padding:4px; font-family:Arial, sans-serif;"><a href="${escapeHtml(subBlocks[k]?.href ?? "#")}" style="display:block; padding:10px; background:#f3f3f3; color:#111; text-decoration:none; text-align:center;">${escapeHtml(subBlocks[k]?.title ?? "Kafelek")}</a></td>`)
                     .join("\n")}
                 </tr>
               </table>
@@ -237,15 +333,47 @@ function renderBlock(block) {
 export function generateEmailHtml(project) {
   const sorted = [...(project.blocks ?? [])].sort((a, b) => a.row - b.row || a.col - b.col);
 
-  const sections = sorted
+  const overlayButtons = sorted.filter((block) => {
+    if (block.type !== "button") {
+      return false;
+    }
+
+    const overlay = getButtonOverlayConfig(block.props ?? {});
+    return overlay.enabled;
+  });
+
+  const overlayTargetIds = new Map(overlayButtons.map((buttonBlock) => [buttonBlock.id, resolveOverlayTargetId(buttonBlock, sorted)]));
+
+  const baseBlocks = sorted.filter((block) => {
+    if (block.type !== "button") {
+      return true;
+    }
+
+    const overlay = getButtonOverlayConfig(block.props ?? {});
+    return !overlay.enabled;
+  });
+
+  const sections = baseBlocks
     .map(
-      (block) => `
+      (block) => {
+        const targetOverlays = overlayButtons.filter((overlayBlock) => overlayTargetIds.get(overlayBlock.id) === block.id);
+        const baseHtml = renderBlock(block);
+        const topOverlays = targetOverlays.filter((overlayBlock) => getOverlayVerticalSlot(getButtonOverlayConfig(overlayBlock.props ?? {}).position) === "top");
+        const centerOverlays = targetOverlays.filter((overlayBlock) => getOverlayVerticalSlot(getButtonOverlayConfig(overlayBlock.props ?? {}).position) === "center");
+        const bottomOverlays = targetOverlays.filter((overlayBlock) => getOverlayVerticalSlot(getButtonOverlayConfig(overlayBlock.props ?? {}).position) === "bottom");
+        const wrappedHtml =
+          targetOverlays.length > 0
+            ? `<div>${renderOverlayRows(topOverlays)}${baseHtml}${renderOverlayRows(centerOverlays)}${renderOverlayRows(bottomOverlays)}</div>`
+            : baseHtml;
+
+        return `
       <tr>
         <td style="padding:8px 0;">
-          ${renderBlock(block)}
+          ${wrappedHtml}
         </td>
       </tr>
-    `
+    `;
+      }
     )
     .join("\n");
 
@@ -255,11 +383,34 @@ export function generateEmailHtml(project) {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${escapeHtml(project.title)}</title>
+    <style>
+      .email-root {
+        margin: 0;
+        padding: 0;
+        background: #f3f3f3;
+      }
+
+      .email-image {
+        max-width: 100% !important;
+        height: auto !important;
+      }
+
+      @media only screen and (max-width: 600px) {
+        .wrapper-pad {
+          padding: 8px !important;
+        }
+
+        .stack-col {
+          display: block !important;
+          width: 100% !important;
+        }
+      }
+    </style>
   </head>
-  <body style="margin:0; padding:0; background:#f3f3f3;">
+  <body class="email-root" style="margin:0; padding:0; background:#f3f3f3;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
       <tr>
-        <td align="center" style="padding:16px;">
+        <td class="wrapper-pad" align="center" style="padding:16px;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%; max-width:600px; background:#ffffff;">
             ${sections}
           </table>

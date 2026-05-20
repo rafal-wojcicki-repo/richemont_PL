@@ -13,6 +13,7 @@ body {
   font-family: Arial, sans-serif;
   background: #f2f2f2;
   color: #1f1f1f;
+  overflow-x: hidden;
 }
 
 .topbar {
@@ -32,6 +33,7 @@ body {
 .topbar-actions {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 button {
@@ -47,6 +49,7 @@ button {
   grid-template-columns: var(--sidebar-width) 1fr var(--sidebar-width);
   gap: 16px;
   padding: 16px;
+  width: 100%;
 }
 
 .layout.preview-mode {
@@ -110,6 +113,36 @@ button {
   background: #fff;
 }
 
+@media (max-width: 980px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .topbar-actions {
+    width: 100%;
+  }
+
+  .layout {
+    grid-template-columns: 1fr;
+    padding: 10px;
+  }
+
+  .panel {
+    height: auto;
+    max-height: 42vh;
+  }
+
+  .canvas {
+    width: 100%;
+    min-height: 520px;
+  }
+
+  #previewFrame {
+    min-height: 680px;
+  }
+}
+
 .block {
   border: 1px solid #d7d7d7;
   border-radius: 6px;
@@ -122,6 +155,40 @@ button {
 
 .block.selected {
   outline: 2px solid #3b82f6;
+}
+
+.block.overlay-button {
+  background: transparent;
+  border: 1px dashed #7aa7ff;
+  padding: 0;
+}
+
+.block.overlay-button .block-title {
+  color: #2456b8;
+  background: rgba(255, 255, 255, 0.8);
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+}
+
+.block.overlay-button .block-preview {
+  position: absolute;
+  inset: 0;
+  margin-top: 0;
+  padding: 8px;
+}
+
+.block.overlay-button .block-preview > div {
+  width: 100%;
+  height: 100%;
+}
+
+.block-preview {
+  margin-top: 4px;
 }
 
 .block-title {

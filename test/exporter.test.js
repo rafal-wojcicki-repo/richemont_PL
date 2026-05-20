@@ -33,6 +33,8 @@ test("generateEmailHtml escapes content and keeps button href", () => {
   assert.match(html, /href="https:\/\/example.com"/);
   assert.match(html, /<title>Test &lt;newsletter&gt;<\/title>/);
   assert.match(html, /max-width:600px/);
+  assert.match(html, /@media only screen and \(max-width: 600px\)/);
+  assert.match(html, /\.stack-col/);
 });
 
 test("generateEmailHtml renders imageText layout with image on right", () => {
@@ -209,5 +211,123 @@ test("generateEmailHtml renders bannerTiles with dynamic tile count", () => {
 
   assert.match(html, /https:\/\/example.com\/d/);
   assert.match(html, />D<\/a>/);
+});
+
+test("generateEmailHtml renders overlay button inside target block", () => {
+  const project = {
+    title: "Overlay",
+    blocks: [
+      {
+        id: "hero1",
+        type: "hero",
+        col: 1,
+        row: 1,
+        colSpan: 12,
+        rowSpan: 8,
+        props: {
+          title: "Naglowek",
+          subtitle: "Sekcja",
+          backgroundColor: "#eeeeee",
+          textColor: "#111111"
+        }
+      },
+      {
+        id: "btn1",
+        type: "button",
+        col: 1,
+        row: 1,
+        colSpan: 12,
+        rowSpan: 8,
+        props: {
+          label: "Kliknij",
+          href: "https://example.com/overlay",
+          backgroundColor: "#111111",
+          textColor: "#ffffff",
+          overlay: {
+            enabled: true,
+            targetBlockId: "hero1",
+            position: "bottom-right"
+          }
+        }
+      }
+    ]
+  };
+
+  const html = generateEmailHtml(project);
+
+  assert.match(html, /https:\/\/example.com\/overlay/);
+  assert.match(html, /margin:8px 0; text-align:right;/);
+  assert.match(html, /text-align:right;/);
+});
+
+test("generateEmailHtml resolves overlay target when explicit target is missing", () => {
+  const project = {
+    title: "Overlay Fallback",
+    blocks: [
+      {
+        id: "heroA",
+        type: "hero",
+        col: 1,
+        row: 1,
+        colSpan: 12,
+        rowSpan: 8,
+        props: {
+          title: "Hero",
+          subtitle: "Opis",
+          backgroundColor: "#eeeeee",
+          textColor: "#111111"
+        }
+      },
+      {
+        id: "btnA",
+        type: "button",
+        col: 1,
+        row: 1,
+        colSpan: 12,
+        rowSpan: 8,
+        props: {
+          label: "Kliknij",
+          href: "https://example.com/fallback",
+          overlay: {
+            enabled: true,
+            targetBlockId: "",
+            position: "center"
+          }
+        }
+      }
+    ]
+  };
+
+  const html = generateEmailHtml(project);
+
+  assert.match(html, /https:\/\/example.com\/fallback/);
+  assert.match(html, /margin:8px 0; text-align:center;/);
+  assert.match(html, /text-align:center;/);
+});
+
+test("generateEmailHtml honors contain fit for image blocks", () => {
+  const project = {
+    title: "Image Fit",
+    blocks: [
+      {
+        id: "img1",
+        type: "image",
+        col: 1,
+        row: 1,
+        colSpan: 12,
+        rowSpan: 10,
+        props: {
+          src: "https://example.com/photo.jpg",
+          alt: "Foto",
+          fit: "contain"
+        }
+      }
+    ]
+  };
+
+  const html = generateEmailHtml(project);
+
+  assert.match(html, /object-fit:contain/);
+  assert.match(html, /height:240px/);
 });
 

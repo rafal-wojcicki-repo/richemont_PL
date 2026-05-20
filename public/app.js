@@ -42,7 +42,7 @@ const blockTemplates = {
     type: "image",
     colSpan: 12,
     rowSpan: 8,
-    props: { src: "", alt: "" }
+    props: { src: "", alt: "", fit: "cover" }
   },
   imageText: {
     type: "imageText",
@@ -51,7 +51,7 @@ const blockTemplates = {
     props: {
       subBlocks: {
         text: { title: "Sekcja z obrazem", content: "Dodaj opis po stronie tekstowej." },
-        image: { src: "", alt: "" },
+        image: { src: "", alt: "", fit: "cover" },
         settings: { layout: "left-right", imageRatio: 50 }
       }
     }
@@ -63,7 +63,7 @@ const blockTemplates = {
     props: {
       subBlocks: {
         text: { title: "Sekcja z obrazem", content: "Tekst po lewej, obraz po prawej." },
-        image: { src: "", alt: "" },
+        image: { src: "", alt: "", fit: "cover" },
         settings: { layout: "right-left", imageRatio: 50 }
       }
     }
@@ -75,7 +75,7 @@ const blockTemplates = {
     props: {
       subBlocks: {
         text: { title: "Sekcja z obrazem", content: "Obraz na gorze, tekst pod spodem." },
-        image: { src: "", alt: "" },
+        image: { src: "", alt: "", fit: "cover" },
         settings: { layout: "top-bottom", imageRatio: 55 }
       }
     }
@@ -87,7 +87,7 @@ const blockTemplates = {
     props: {
       subBlocks: {
         text: { title: "Sekcja z obrazem", content: "Tekst na gorze, obraz pod spodem." },
-        image: { src: "", alt: "" },
+        image: { src: "", alt: "", fit: "cover" },
         settings: { layout: "bottom-top", imageRatio: 45 }
       }
     }
@@ -137,7 +137,17 @@ const blockTemplates = {
     type: "button",
     colSpan: 6,
     rowSpan: 3,
-    props: { label: "Kliknij", href: "https://example.com", backgroundColor: "#111111", textColor: "#ffffff" }
+    props: {
+      label: "Kliknij",
+      href: "https://example.com",
+      backgroundColor: "#111111",
+      textColor: "#ffffff",
+      overlay: {
+        enabled: false,
+        targetBlockId: "",
+        position: "center"
+      }
+    }
   },
   tabs: {
     type: "tabs",
@@ -173,6 +183,10 @@ function clampImageRatio(value) {
   return Math.max(20, Math.min(80, Number(value) || 50));
 }
 
+function getImageFit(value) {
+  return value === "contain" ? "contain" : "cover";
+}
+
 function extracted(props) {
   const subBlocks = props.subBlocks ?? {};
   const settings = subBlocks.settings ?? {};
@@ -194,6 +208,130 @@ function getImageTextConfig(props = {}) {
   return { layout, imageRatio };
 }
 
+function getButtonOverlayConfig(props = {}) {
+  const overlay = props.overlay ?? {};
+  return {
+    enabled: overlay.enabled === true,
+    targetBlockId: overlay.targetBlockId ?? "",
+    position: overlay.position ?? "center"
+  };
+}
+
+function getOverlayLayerStyle(position) {
+  switch (position) {
+    case "top-left":
+      return "top:8px; left:8px; right:8px; text-align:left;";
+    case "top-center":
+      return "top:8px; left:8px; right:8px; text-align:center;";
+    case "top-right":
+      return "top:8px; left:8px; right:8px; text-align:right;";
+    case "bottom-left":
+      return "bottom:8px; left:8px; right:8px; text-align:left;";
+    case "bottom-center":
+      return "bottom:8px; left:8px; right:8px; text-align:center;";
+    case "bottom-right":
+      return "bottom:8px; left:8px; right:8px; text-align:right;";
+    case "center":
+    default:
+      return "top:50%; left:8px; right:8px; transform:translateY(-50%); text-align:center;";
+  }
+}
+
+function isOverlayButton(block) {
+  if (block.type !== "button") {
+    return false;
+  }
+
+  const overlay = getButtonOverlayConfig(block.props ?? {});
+  return overlay.enabled && Boolean(overlay.targetBlockId);
+}
+
+function getBlockRect(block) {
+  return {
+    left: block.col,
+    right: block.col + block.colSpan,
+    top: block.row,
+    bottom: block.row + block.rowSpan
+  };
+}
+
+function getOverlapArea(first, second) {
+  const horizontal = Math.max(0, Math.min(first.right, second.right) - Math.max(first.left, second.left));
+  const vertical = Math.max(0, Math.min(first.bottom, second.bottom) - Math.max(first.top, second.top));
+  return horizontal * vertical;
+}
+
+function findBestOverlayTargetId(buttonBlock) {
+  const candidates = (project.blocks ?? []).filter((item) => item.id !== buttonBlock.id && item.type !== "button");
+  if (candidates.length === 0) {
+    return "";
+  }
+
+  const buttonRect = getBlockRect(buttonBlock);
+  let bestId = "";
+  let bestScore = -1;
+
+  for (const candidate of candidates) {
+    const candidateRect = getBlockRect(candidate);
+    const overlapArea = getOverlapArea(buttonRect, candidateRect);
+    if (overlapArea > bestScore) {
+      bestScore = overlapArea;
+      bestId = candidate.id;
+    }
+  }
+
+  if (bestScore > 0) {
+    return bestId;
+  }
+
+  let nearestId = candidates[0].id;
+  let nearestDistance = Number.POSITIVE_INFINITY;
+  const buttonCenterX = buttonRect.left + (buttonBlock.colSpan / 2);
+  const buttonCenterY = buttonRect.top + (buttonBlock.rowSpan / 2);
+
+  for (const candidate of candidates) {
+    const centerX = candidate.col + (candidate.colSpan / 2);
+    const centerY = candidate.row + (candidate.rowSpan / 2);
+    const distance = Math.abs(centerX - buttonCenterX) + Math.abs(centerY - buttonCenterY);
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearestId = candidate.id;
+    }
+  }
+
+  return nearestId;
+}
+
+function syncOverlayButtons() {
+  for (const block of project.blocks ?? []) {
+    if (block.type !== "button") {
+      continue;
+    }
+
+    const overlay = getButtonOverlayConfig(block.props ?? {});
+    if (!overlay.enabled) {
+      continue;
+    }
+
+    const targetId = overlay.targetBlockId || findBestOverlayTargetId(block);
+    if (!targetId) {
+      continue;
+    }
+
+    block.props.overlay = block.props.overlay ?? {};
+    block.props.overlay.targetBlockId = targetId;
+    const target = project.blocks.find((item) => item.id === targetId);
+    if (!target) {
+      continue;
+    }
+
+    block.col = target.col;
+    block.row = target.row;
+    block.colSpan = target.colSpan;
+    block.rowSpan = target.rowSpan;
+  }
+}
+
 function deepClone(value) {
   return JSON.parse(JSON.stringify(value));
 }
@@ -201,6 +339,10 @@ function deepClone(value) {
 function normalizeComplexBlock(block) {
   const props = block.props ?? {};
   if (props.subBlocks) {
+    if (block.type === "imageText") {
+      props.subBlocks.image = props.subBlocks.image ?? {};
+      props.subBlocks.image.fit = getImageFit(props.subBlocks.image.fit);
+    }
     return;
   }
 
@@ -208,7 +350,7 @@ function normalizeComplexBlock(block) {
     const { layout, imageRatio } = getImageTextConfig(props);
     block.props.subBlocks = {
       text: { title: props.title ?? "", content: props.content ?? "" },
-      image: { src: props.src ?? "", alt: props.alt ?? "" },
+      image: { src: props.src ?? "", alt: props.alt ?? "", fit: getImageFit(props.fit ?? props.imageFit) },
       settings: { layout, imageRatio }
     };
     return;
@@ -257,15 +399,21 @@ function renderBlockPreview(block) {
     return `<span>${props.content ?? "Text"}</span>`;
   }
   if (block.type === "image") {
-    return props.src ? `<img src="${props.src}" alt="" style="max-width:100%; max-height:100%;" />` : "<span>Brak obrazu</span>";
+    const fit = getImageFit(props.fit);
+    return props.src
+      ? `<div style="width:100%; height:100%; min-height:40px;"><img src="${props.src}" alt="" style="width:100%; height:100%; object-fit:${fit}; display:block;" /></div>`
+      : "<span>Brak obrazu</span>";
   }
   if (block.type === "imageText") {
     normalizeComplexBlock(block);
     const { layout, imageRatio } = getImageTextConfig(props);
     const textRatio = 100 - imageRatio;
     const image = props.subBlocks?.image ?? {};
+    const imageFit = getImageFit(image.fit);
     const text = props.subBlocks?.text ?? {};
-    const imageColumn = image.src ? `<img src="${image.src}" alt="" style="width:100%; max-height:90px; object-fit:cover;" />` : "<span>Brak obrazu</span>";
+    const imageColumn = image.src
+      ? `<div style="width:100%; height:90px;"><img src="${image.src}" alt="" style="width:100%; height:100%; object-fit:${imageFit}; display:block;" /></div>`
+      : "<span>Brak obrazu</span>";
     const textColumn = `<div><strong>${text.title ?? "Sekcja"}</strong><br /><small>${text.content ?? ""}</small></div>`;
     if (layout === "right-left") {
       return `<div style="display:flex; gap:8px;"><div style="flex:0 0 ${textRatio}%;">${textColumn}</div><div style="flex:0 0 ${imageRatio}%;">${imageColumn}</div></div>`;
@@ -279,6 +427,18 @@ function renderBlockPreview(block) {
     return `<div style="display:flex; gap:8px;"><div style="flex:0 0 ${imageRatio}%;">${imageColumn}</div><div style="flex:0 0 ${textRatio}%;">${textColumn}</div></div>`;
   }
   if (block.type === "button") {
+    const overlay = getButtonOverlayConfig(props);
+
+    if (overlay.enabled) {
+      return `
+        <div style="position:relative; width:100%; height:100%; min-height:40px;">
+          <div style="position:absolute; ${getOverlayLayerStyle(overlay.position)}">
+            <button style="padding:8px 10px; border:0; color:${props.textColor}; background:${props.backgroundColor}; border-radius:4px;">${props.label}</button>
+          </div>
+        </div>
+      `;
+    }
+
     return `<button style="padding:8px 10px; border:0; color:${props.textColor}; background:${props.backgroundColor};">${props.label}</button>`;
   }
   if (block.type === "promoCta") {
@@ -345,7 +505,7 @@ function applyPreviewDevice() {
   const viewportWidth = Math.max(320, window.innerWidth - 64);
 
   if (previewDevice === "mobile") {
-    previewFrame.style.width = `${Math.min(390, viewportWidth)}px`;
+    previewFrame.style.width = `${Math.max(280, viewportWidth)}px`;
     previewFrame.style.minHeight = "760px";
     return;
   }
@@ -358,6 +518,9 @@ async function refreshPreview() {
   if (!project || editorMode !== "preview") {
     return;
   }
+
+  normalizeProjectBlocks();
+  syncOverlayButtons();
 
   const response = await fetch("/api/preview-html", {
     method: "POST",
@@ -393,19 +556,22 @@ function setEditorMode(mode) {
 }
 
 function renderCanvas() {
+  syncOverlayButtons();
   canvas.innerHTML = "";
 
   for (const block of project.blocks) {
     const element = document.createElement("article");
-    element.className = "block" + (selectedId === block.id ? " selected" : "");
+    const overlayClass = isOverlayButton(block) ? " overlay-button" : "";
+    element.className = "block" + overlayClass + (selectedId === block.id ? " selected" : "");
     element.style.gridColumn = `${block.col} / span ${block.colSpan}`;
     element.style.gridRow = `${block.row} / span ${block.rowSpan}`;
     element.dataset.blockId = block.id;
 
+    const showResizeHandle = !isOverlayButton(block);
     element.innerHTML = `
       <div class="block-title">${block.type}</div>
       <div class="block-preview">${renderBlockPreview(block)}</div>
-      <span class="resize-handle" data-resize="${block.id}"></span>
+      ${showResizeHandle ? `<span class="resize-handle" data-resize="${block.id}"></span>` : ""}
     `;
 
     attachDragHandlers(element, block.id);
@@ -417,6 +583,15 @@ function renderCanvas() {
 
 function attachDragHandlers(element, blockId) {
   if (readOnly) {
+    return;
+  }
+
+  const block = project.blocks.find((item) => item.id === blockId);
+  if (block && isOverlayButton(block)) {
+    element.addEventListener("click", () => {
+      selectedId = blockId;
+      renderCanvas();
+    });
     return;
   }
 
@@ -500,7 +675,7 @@ function bindField(container, selector, handler, options = {}) {
 
   const rerender = options.rerender === true;
 
-  input.addEventListener("input", () => {
+  const applyValue = () => {
     const block = findSelectedBlock();
     if (!block) {
       return;
@@ -513,7 +688,10 @@ function bindField(container, selector, handler, options = {}) {
     }
 
     updateBlockElement(block.id);
-  });
+  };
+
+  input.addEventListener("input", applyValue);
+  input.addEventListener("change", applyValue);
 
   input.disabled = readOnly;
 }
@@ -805,9 +983,16 @@ function renderInspector() {
   }
 
   if (block.type === "image") {
+    const fit = getImageFit(block.props.fit);
     html += `
       <label>ALT<input id="fieldAlt" value="${block.props.alt ?? ""}" /></label>
       <label>URL<input id="fieldSrc" value="${block.props.src ?? ""}" /></label>
+      <label>Dopasowanie grafiki
+        <select id="fieldImageFit">
+          <option value="cover" ${fit === "cover" ? "selected" : ""}>Wypelnij blok (cover)</option>
+          <option value="contain" ${fit === "contain" ? "selected" : ""}>Pokaz cala grafike (contain)</option>
+        </select>
+      </label>
       <label>Wgraj obraz<input type="file" id="fieldUpload" accept="image/*" /></label>
     `;
   }
@@ -816,6 +1001,7 @@ function renderInspector() {
     normalizeComplexBlock(block);
     const text = block.props.subBlocks?.text ?? {};
     const image = block.props.subBlocks?.image ?? {};
+    const imageFit = getImageFit(image.fit);
     const { layout, imageRatio } = getImageTextConfig(block.props);
     html += `
       <label>Tytul<input id="fieldImageTextTitle" value="${text.title ?? ""}" /></label>
@@ -833,14 +1019,50 @@ function renderInspector() {
       </label>
       <label>ALT<input id="fieldAlt" value="${image.alt ?? ""}" /></label>
       <label>URL<input id="fieldSrc" value="${image.src ?? ""}" /></label>
+      <label>Dopasowanie grafiki
+        <select id="fieldImageSubFit">
+          <option value="cover" ${imageFit === "cover" ? "selected" : ""}>Wypelnij pole (cover)</option>
+          <option value="contain" ${imageFit === "contain" ? "selected" : ""}>Pokaz cala grafike (contain)</option>
+        </select>
+      </label>
       <label>Wgraj obraz<input type="file" id="fieldUpload" accept="image/*" /></label>
     `;
   }
 
   if (block.type === "button") {
+    const overlay = getButtonOverlayConfig(block.props);
+    const targetOptions = (project.blocks ?? [])
+      .filter((item) => item.id !== block.id)
+      .map(
+        (item) =>
+          `<option value="${item.id}" ${overlay.targetBlockId === item.id ? "selected" : ""}>${item.type} (${item.id.slice(0, 6)})</option>`
+      )
+      .join("");
+
     html += `
       <label>Label<input id="fieldLabel" value="${block.props.label ?? ""}" /></label>
       <label>Link<input id="fieldHref" value="${block.props.href ?? ""}" /></label>
+      <label>
+        <input type="checkbox" id="fieldButtonOverlayEnabled" ${overlay.enabled ? "checked" : ""} />
+        Nakladaj button na inny blok
+      </label>
+      <label>Blok docelowy
+        <select id="fieldButtonOverlayTarget">
+          <option value="">Brak</option>
+          ${targetOptions}
+        </select>
+      </label>
+      <label>Pozycja buttona
+        <select id="fieldButtonOverlayPosition">
+          <option value="top-left" ${overlay.position === "top-left" ? "selected" : ""}>Gora lewo</option>
+          <option value="top-center" ${overlay.position === "top-center" ? "selected" : ""}>Gora srodek</option>
+          <option value="top-right" ${overlay.position === "top-right" ? "selected" : ""}>Gora prawo</option>
+          <option value="center" ${overlay.position === "center" ? "selected" : ""}>Srodek</option>
+          <option value="bottom-left" ${overlay.position === "bottom-left" ? "selected" : ""}>Dol lewo</option>
+          <option value="bottom-center" ${overlay.position === "bottom-center" ? "selected" : ""}>Dol srodek</option>
+          <option value="bottom-right" ${overlay.position === "bottom-right" ? "selected" : ""}>Dol prawo</option>
+        </select>
+      </label>
     `;
   }
 
@@ -945,6 +1167,21 @@ function renderInspector() {
   });
   bindField(inspector, "#fieldLabel", (target, value) => (target.props.label = value));
   bindField(inspector, "#fieldHref", (target, value) => (target.props.href = value));
+  bindField(inspector, "#fieldImageFit", (target, value) => {
+    target.props.fit = getImageFit(value);
+  });
+  bindField(inspector, "#fieldImageSubFit", (target, value) => {
+    target.props.subBlocks.image.fit = getImageFit(value);
+  });
+  bindField(inspector, "#fieldButtonOverlayTarget", (target, value) => {
+    target.props.overlay = target.props.overlay ?? {};
+    target.props.overlay.targetBlockId = value;
+    syncOverlayButtons();
+  });
+  bindField(inspector, "#fieldButtonOverlayPosition", (target, value) => {
+    target.props.overlay = target.props.overlay ?? {};
+    target.props.overlay.position = value;
+  });
   bindField(inspector, "#fieldAlt", (target, value) => {
     if (target.type === "imageText") {
       target.props.subBlocks.image.alt = value;
@@ -980,6 +1217,23 @@ function renderInspector() {
 
   if (block.type === "bannerTiles") {
     setupBannerTilesEditor(block);
+  }
+
+  const overlayEnabled = inspector.querySelector("#fieldButtonOverlayEnabled");
+  if (overlayEnabled) {
+    overlayEnabled.disabled = readOnly;
+    overlayEnabled.addEventListener("change", () => {
+      block.props.overlay = block.props.overlay ?? {};
+      block.props.overlay.enabled = overlayEnabled.checked;
+      if (overlayEnabled.checked) {
+        block.props.overlay.targetBlockId = block.props.overlay.targetBlockId || findBestOverlayTargetId(block);
+      } else {
+        block.props.overlay.targetBlockId = "";
+      }
+      syncOverlayButtons();
+      renderCanvas();
+      renderInspector();
+    });
   }
 
   if (block.type === "tabs") {
